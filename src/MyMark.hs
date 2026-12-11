@@ -32,11 +32,38 @@ workOnInlineMath (x : y : z : tail) =
   case (x, y, z) of
     (Node _ (TEXT l) [], Node _ (CODE m) [], Node _ (TEXT r) []) ->
       if T.isSuffixOf (T.pack "$") l && T.isPrefixOf (T.pack "$") r
-        then x : Node Nothing (TEXT (T.pack "`" <> m <> T.pack "`")) [] : workOnInlineMath (z : tail)
-        else x : y : workOnInlineMath (z : tail)
-    _ -> x : workOnInlineMath (y : z : tail)
-workOnInlineMath (x : xs) = x : workOnInlineMath xs
+        then convertTextNode x : Node Nothing (TEXT (T.pack "`" <> m <> T.pack "`")) [] : workOnInlineMath (z : tail)
+        else convertTextNode x : y : workOnInlineMath (z : tail)
+    _ -> convertTextNode x : workOnInlineMath (y : z : tail)
+workOnInlineMath (x : xs) = convertTextNode x : workOnInlineMath xs
 workOnInlineMath [] = []
+
+convertTextNode :: Node -> Node
+convertTextNode (Node position (TEXT content) children) =
+  Node position (TEXT (convertSingleDollarMath content)) children
+convertTextNode node = node
+
+convertSingleDollarMath :: T.Text -> T.Text
+convertSingleDollarMath = go True
+  where
+    go _ content | T.null content = ""
+    go canOpen content =
+      case T.uncons content of
+        Just ('$', afterOpen) | canOpen ->
+          let (body, close) = T.breakOn "$" afterOpen
+              afterClose = T.drop 1 close
+           in case (T.uncons body, T.unsnoc body) of
+                (Just (first, _), Just (_, lastChar))
+                  | not (T.null close)
+                      && validMathChar first
+                      && validMathChar lastChar
+                      && maybe True (endBoundary . fst) (T.uncons afterClose) ->
+                      "$`" <> body <> "`$" <> go False afterClose
+                _ -> "$" <> go False afterOpen
+        Just (c, rest) -> T.singleton c <> go (c == ' ') rest
+        Nothing -> ""
+    validMathChar c = c /= '$' && not (c == ' ' || c == '\n' || c == '\r' || c == '\t')
+    endBoundary c = c == ' ' || c == '\n' || c == '\r' || c == ',' || c == '.'
 
 mathBlock :: T.Text -> Node
 mathBlock text =
