@@ -1,27 +1,35 @@
 This is a Haskell script that transforms the resources from [ingun37/answers-db](https://github.com/ingun37/answers-db) into the static assets for the website [ingun37/answers](https://github.com/ingun37/answers). The nix build cache is pushed to the `inguncache` Cachix in the CI/CD here, and pulled from the CI/CD of the **answers** web app. Check out the github workflow files of both projects for the details.
 
-# Build manually on MacOS
+# Build manually on macOS
 
 ```sh
-# for building gitlib packages 
-brew install pkgconf
-brew install icu4c
-brew install openssl@3
-
-# /usr/local/opt/openssl is hard coded in the gitlib build setting.
-ln -s $(brew --prefix openssl@3)/3.5.2 /usr/local/opt/openssl
-
-echo "export PKG_CONFIG_PATH=\"$(brew --prefix)/opt/icu4c/lib/pkgconfig\"" >> ~/.zprofile
+brew install pkgconf icu4c openssl@3
 ```
 
-## Build
+Homebrew keeps OpenSSL outside the default library search path. Add the following to `cabal.project.local` in the project root, replacing the paths with the output of `brew --prefix openssl@3` plus `/include` and `/lib`. The `package hlibgit2` stanza applies these paths to the dependency that needs them:
+
+```cabal
+package hlibgit2
+    extra-include-dirs: /opt/homebrew/opt/openssl@3/include
+    extra-lib-dirs: /opt/homebrew/opt/openssl@3/lib
+```
+
+ICU's `icu-i18n.pc` is also outside the default `pkg-config` search path. Set `PKG_CONFIG_PATH` for the current terminal session, then build and test:
+
 ```sh
+export PKG_CONFIG_PATH="$(brew --prefix icu4c)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 cabal build
+cabal test
 ```
 
-## Run Unit test
-```sh
-cabal test
+For Haskell Language Server in VS Code, add `haskell.serverEnvironment` to `.vscode/settings.json` (or your user settings) and reload the window. Use the absolute path printed by `brew --prefix icu4c`; VS Code settings do not run shell commands:
+
+```json
+{
+  "haskell.serverEnvironment": {
+    "PKG_CONFIG_PATH": "/opt/homebrew/opt/icu4c@79/lib/pkgconfig"
+  }
+}
 ```
 
 # Data flow
