@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module MyMark (prefixImageUrl) where
+module MyMark (rewriteLocalImages) where
 
 import CMarkGFM
 import Data.Text qualified as T
@@ -14,14 +14,15 @@ tableRowToHTML (Node _ _ nodes) = "<tr>\n" <> T.intercalate "\n" (map tableCellT
 tableToInlineHTML :: [TableCellAlignment] -> [Node] -> Node
 tableToInlineHTML _ nodes = Node Nothing (HTML_BLOCK $ "<table>\n" <> T.intercalate "\n" (map tableRowToHTML nodes) <> "\n</table>") []
 
-prefixImageUrl :: String -> Node -> Node
-prefixImageUrl prefix node =
-  let safePrefix = T.pack ("/" ++ prefix ++ "/")
-      replaceUrl url = if T.isPrefixOf (T.pack "http") url then url else safePrefix <> T.dropWhile (== '/') url
+rewriteLocalImages :: (T.Text -> T.Text) -> Node -> Node
+rewriteLocalImages resolve node =
+  let replaceUrl url
+        | "http" `T.isPrefixOf` url = url
+        | otherwise = resolve (T.dropWhile (== '/') url)
       recurse (Node _ nodeType nodes) =
         case nodeType of
           IMAGE url title -> Node Nothing (IMAGE (replaceUrl url) title) nodes
-          PARAGRAPH -> Node Nothing PARAGRAPH $ workOnInlineMath (map (prefixImageUrl prefix) nodes)
+          PARAGRAPH -> Node Nothing PARAGRAPH $ workOnInlineMath (map recurse nodes)
           CODE_BLOCK info text -> if info == T.pack "math" then mathBlock text else Node Nothing nodeType nodes
           TABLE aligns -> tableToInlineHTML aligns nodes
           _ -> Node Nothing nodeType (recurse <$> nodes)

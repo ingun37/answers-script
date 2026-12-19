@@ -32,6 +32,25 @@ import System.FilePath qualified as File
 sha1InHex :: String -> [Char]
 sha1InHex = C8.unpack . B16.encode . SHA.hash . C8.pack
 
+directoryHash :: [FilePath] -> String
+directoryHash = sha1InHex . List.intercalate "/"
+
+resolveDirectory :: [FilePath] -> FilePath -> [FilePath]
+resolveDirectory base directory =
+  reverse $ List.foldl' step (reverse base) (File.splitDirectories directory)
+  where
+    step dirs "." = dirs
+    step dirs ".." = drop 1 dirs
+    step dirs dir = dir : dirs
+
+imageUrl :: String -> [FilePath] -> T.Text -> T.Text
+imageUrl prefix components url =
+  let (path, suffix) = T.break (`elem` ['?', '#']) url
+      (directory, filename) = File.splitFileName (T.unpack path)
+      target = resolveDirectory components directory
+      urlParts = [prefix, "resources", directoryHash target, filename]
+   in T.pack ("/" ++ List.intercalate "/" (filter (not . null) urlParts)) <> suffix
+
 data AttributeFile = AttributeFile
   { _content :: T.Text
   }
@@ -137,7 +156,7 @@ theWriter :: FilePath -> FilePath -> String -> ([FilePath], Item) -> IO ()
 theWriter source destination prefix (parentPathComponents, item) = do
   let _pathComponents = drop 1 parentPathComponents ++ [item ^. title]
   putStrLn $ "Creating hash with " ++ List.intercalate "/" _pathComponents ++ " ..."
-  let _hash = sha1InHex $ List.intercalate "/" _pathComponents
+  let _hash = directoryHash _pathComponents
 
   putStrLn $ "Processing: " ++ take 7 _hash ++ "... " ++ File.joinPath _pathComponents
 
@@ -153,9 +172,9 @@ theWriter source destination prefix (parentPathComponents, item) = do
         let src = File.joinPath $ [source] ++ _pathComponents ++ [key]
         let dst = hashDir File.</> key ++ ".html"
         putStrLn $ "  Compiling " ++ src ++ " -> " ++ dst
-        let safePrefix = List.dropWhileEnd (== '/') $ dropWhile (== '/') prefix
-        let finalPrefix = List.intercalate "/" (filter (not . null) [safePrefix, "resources", _hash])
-        TIO.writeFile dst (CMark.nodeToHtml [CMark.optUnsafe] [] $ MyMark.prefixImageUrl finalPrefix $ CMark.commonmarkToNode [] [CMark.extTable] _content)
+        let document = CMark.commonmarkToNode [] [CMark.extTable] _content
+            rewritten = MyMark.rewriteLocalImages (imageUrl prefix _pathComponents) document
+        TIO.writeFile dst (CMark.nodeToHtml [CMark.optUnsafe] [] rewritten)
 
   let writeFileType key =
         \case
@@ -172,7 +191,8 @@ someFunc prefixPath source destination = do
 
   let tree = zipPath $ Tree.unfoldTree myUnfolder (DirTree.filterDir myFilter $ root ^. DirTree._dirTree)
 
-  Foldable.traverse_ (theWriter source destination prefixPath) tree
+  let prefix = List.dropWhileEnd (== '/') $ dropWhile (== '/') prefixPath
+  Foldable.traverse_ (theWriter source destination prefix) tree
   timeTable <- MyGit.myGit source
 
   let folder (parentPathComponents, item) children =

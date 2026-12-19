@@ -27,7 +27,7 @@ main = hspec $ do
       printNode 0 node
     it "converts the sample inline math expressions" $ do
       content <- TIO.readFile ("test" F.</> "inline-math-with-single-dollar.md")
-      let node = MyMark.prefixImageUrl "" $ CMarkGFM.commonmarkToNode [] [CMarkGFM.extTable] content
+      let node = MyMark.rewriteLocalImages id $ CMarkGFM.commonmarkToNode [] [CMarkGFM.extTable] content
           converted = T.intercalate "\n" (textNodes node)
       putStrLn "---- converted text ----"
       print converted
@@ -73,9 +73,9 @@ testCase =
     let reader x = do
           b <- B.readFile x
           return $ E.fromRight (T.pack $ F.takeBaseName x ++ ": " ++ show (B.length b)) $ Encoding.decodeUtf8' b
-    a <- makeComparable <$> DT.readDirectoryWith reader dst
-    b <- makeComparable <$> DT.readDirectoryWith reader expect
-    zipWithM_ shouldBe a b
+    a <- set DT._name "" . view DT._dirTree <$> DT.readDirectoryWith reader dst
+    b <- set DT._name "" . view DT._dirTree <$> DT.readDirectoryWith reader expect
+    a `shouldBe` b
 
 matlab :: IO ()
 matlab =

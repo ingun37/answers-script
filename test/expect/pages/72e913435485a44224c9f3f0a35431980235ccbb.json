@@ -1,0 +1,24 @@
+{
+    "_childPageContents": [
+        {
+            "_answers": 0,
+            "_attributes": {},
+            "_hash": "b0e715d1ca83da90d7fea6492b4092702c72840e",
+            "_pageTitle": "a_media"
+        }
+    ],
+    "_pageContent": {
+        "_answers": 1,
+        "_attributes": {
+            "a.md": {
+                "_attributeFile": {
+                    "_content": "\n```matlab\nfunction V = get_volume(diameter)\n  V = 4/3 * pi * (diameter/2)^3;\nend\nfunction g = get_gravity_acc(average_density, diameter)\n  syms M R V G positive\n  g = G * M / R^2;\n  g = subs(g, R^2, V*3/R/4/pi);\n  g = subs(g, M/V, average_density);\n  g = subs(g, R, diameter/2);\nend\n```\n\n(a)\n\n```matlab\nsyms rho D\nget_gravity_acc(rho, D)\n```\nans = \n $\\displaystyle \\frac{2\\,\\pi \\,\\textrm{D}\\,G\\,\\rho }{3}$\n \n\n```matlab\nlabels = [\"Mercury\";\"Venus\";\"Earth\";\"Mars\" ;\"Jupiter\";\"Saturn\";\"Uranus\";\"Neptune\"];\nDs =     [4879e3   ;12104e3;12756e3;6792e3 ;142984e3 ;120536e3;51118e3 ;49528e3  ];\ngs =     [3.7      ;8.9    ;9.8    ;3.7    ;23.1     ;9.0     ;8.7     ;11.0     ];\nMs =     [3.3e23   ;4.87e24;5.97e24;6.42e23;1.9e27   ;5.68e26 ;8.68e25 ;1.02e26  ];\nVs = arrayfun(@(D) get_volume(D), Ds);\nrhos = arrayfun(@(M,V) M/V, Ms, Vs);\nsyms G\naccs = arrayfun(@(rho, D) subs(get_gravity_acc(rho,D),G,6.67408e-11), rhos, Ds);\n\ndata = table(labels, Ds, gs, accs, rhos, RowNames=labels);\n%data.labels = categorical(data.labels, data.labels)\ndata = sortrows(data, \"Ds\");\nplot(data,\"Ds\",[\"gs\",\"accs\"])\n```\n\n![figure_0.png](a_media/figure_0.png)\n\n(b)\n\n```matlab\ndata = sortrows(data, \"rhos\", \"descend\");\nbar(data.labels, data.rhos)\n```\n\n![figure_1.png](a_media/figure_1.png)\n\n(d)\n\n```matlab\ndouble(subs(get_gravity_acc(data.rhos('Earth'), data.Ds('Saturn')), G, 6.67408e-11))\n```\n\n```matlabTextOutput\nans = 92.5548\n```\n\n"
+                },
+                "_time": "2026-12-19T22:46:33+09:00"
+            }
+        },
+        "_hash": "72e913435485a44224c9f3f0a35431980235ccbb",
+        "_pageTitle": "13.77"
+    },
+    "_parentHash": "412e5bf2b79d1e842fd2e90e334da867b361ddb7"
+}

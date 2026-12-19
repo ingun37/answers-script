@@ -2,3 +2,4 @@
 /test/dst
 /test/matlab-dst
 /cabal.project.freeze
+.DS_Store

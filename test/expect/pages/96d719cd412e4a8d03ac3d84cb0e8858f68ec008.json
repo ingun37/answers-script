@@ -1,7 +1,7 @@
 {
     "_childPageContents": [
         {
-            "_answers": 3,
+            "_answers": 4,
             "_attributes": {
                 "q.md": {
                     "_attributeFile": {
@@ -15,7 +15,7 @@
         }
     ],
     "_pageContent": {
-        "_answers": 3,
+        "_answers": 4,
         "_attributes": {},
         "_hash": "96d719cd412e4a8d03ac3d84cb0e8858f68ec008",
         "_pageTitle": "answers-db"
